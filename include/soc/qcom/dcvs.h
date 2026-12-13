@@ -34,6 +34,13 @@ struct dcvs_freq {
 	enum dcvs_hw_type	hw_type;
 };
 
+#define MEIZU_DCVS_MAX_LEVEL 20
+
+#ifdef CONFIG_MEIZU_THERMAL_DCVS
+int qcom_dcvs_set_thermal_level(unsigned int level);
+void qcom_dcvs_set_sched_boost(bool enabled);
+#endif
+
 #if IS_ENABLED(CONFIG_QCOM_DCVS)
 int qcom_dcvs_register_voter(const char *name, enum dcvs_hw_type hw_type,
 			enum dcvs_path_type path_type);

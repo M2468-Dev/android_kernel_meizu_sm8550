@@ -32,6 +32,16 @@ config QCOM_DCVS
 	  Qualcomm Technologies, Inc. (QTI) chipsets. This includes voting
 	  interfaces from both QCOM_DCVS_FP and INTERCONNECT.
 
+config MEIZU_THERMAL_DCVS
+	bool "Meizu thermal limits for Qualcomm DCVS votes"
+	depends on QCOM_DCVS && SCHED_WALT
+	depends on QCOM_DCVS=y || SCHED_WALT=m
+	help
+	  Apply the thermal-dcvs cooling level to the first bandwidth
+	  vote on Meizu devices unless WALT scheduler boost is active.
+	  Each level reduces the request by five percent. Enable this
+	  on the Meizu 21 Note with the Meizu thermal driver.
+
 config QCOM_MEMLAT
 	tristate "QCOM Memlat Driver"
 	depends on QCOM_DCVS && QCOM_PMU_LIB

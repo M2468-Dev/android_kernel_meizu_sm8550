@@ -4,6 +4,7 @@
  */
 
 #include <linux/of.h>
+#include <soc/qcom/dcvs.h>
 
 #include "walt.h"
 #include "trace.h"
@@ -252,6 +253,9 @@ static void _sched_set_boost(int type)
 
 	sched_boost_type = sched_effective_boost();
 	sysctl_sched_boost = sched_boost_type;
+#ifdef CONFIG_MEIZU_THERMAL_DCVS
+	qcom_dcvs_set_sched_boost(sched_boost_type != NO_BOOST);
+#endif
 	set_boost_policy(sysctl_sched_boost);
 	trace_sched_set_boost(sysctl_sched_boost);
 }

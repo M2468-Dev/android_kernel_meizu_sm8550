@@ -428,9 +428,64 @@ static int qcom_dcvs_percpu_update(const char *name, struct dcvs_freq *votes,
 	return ret;
 }
 
+#ifdef CONFIG_MEIZU_THERMAL_DCVS
+static unsigned int meizu_thermal_level;
+static bool meizu_sched_boost;
+
+int qcom_dcvs_set_thermal_level(unsigned int level)
+{
+	if (level > MEIZU_DCVS_MAX_LEVEL)
+		return -EINVAL;
+
+	WRITE_ONCE(meizu_thermal_level, level);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qcom_dcvs_set_thermal_level);
+
+void qcom_dcvs_set_sched_boost(bool enabled)
+{
+	WRITE_ONCE(meizu_sched_boost, enabled);
+}
+EXPORT_SYMBOL_GPL(qcom_dcvs_set_sched_boost);
+
+static u32 meizu_scale_vote(u32 vote, unsigned int level)
+{
+	return vote - div_u64((u64)vote * level, MEIZU_DCVS_MAX_LEVEL);
+}
+#endif
+
 int qcom_dcvs_update_votes(const char *name, struct dcvs_freq *votes,
 				u32 update_mask, enum dcvs_path_type path)
 {
+#ifdef CONFIG_MEIZU_THERMAL_DCVS
+	struct dcvs_freq adjusted[NUM_DCVS_HW_TYPES];
+	unsigned int level = READ_ONCE(meizu_thermal_level);
+	int i;
+
+	/*
+	 * Flyme scales only votes[0]. Callers may reuse the same array or
+	 * provide just one entry, so copy only the selected votes.
+	 */
+	if (level && (update_mask & BIT(0)) && !READ_ONCE(meizu_sched_boost)) {
+		if (!name || !votes || path >= NUM_DCVS_PATHS)
+			return -EINVAL;
+
+		for (i = 0; i < NUM_DCVS_HW_TYPES; i++) {
+			if (!(update_mask & BIT(i)))
+				continue;
+			adjusted[i].hw_type = votes[i].hw_type;
+			adjusted[i].ib = votes[i].ib;
+			/* Fast and per-CPU voters need not initialize AB. */
+			if (path == DCVS_SLOW_PATH)
+				adjusted[i].ab = votes[i].ab;
+		}
+		adjusted[0].ib = meizu_scale_vote(adjusted[0].ib, level);
+		if (path == DCVS_SLOW_PATH)
+			adjusted[0].ab = meizu_scale_vote(adjusted[0].ab, level);
+		votes = adjusted;
+	}
+#endif
+
 	switch (path) {
 	case DCVS_SLOW_PATH:
 		return qcom_dcvs_sp_update(name, votes, update_mask);
